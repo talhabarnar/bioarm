@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BioArm — Does your bioinformatics tool run natively on Apple Silicon?</title>
+<meta name="description" content="Weekly-updated Apple Silicon (osx-arm64) status for every Bioconda package, including which dependencies block installs.">
+<style>
+  :root {
+    --bg:#fbfaf7; --fg:#1d1d1b; --muted:#6b6a64; --line:#e4e1d8; --card:#fff;
+    --native:#1f7a4d; --noarch:#2f6fb0; --lagging:#b07a12; --rosetta:#b5561f; --blocked:#a8324a; --linux:#6b6a64;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#151514; --fg:#ecebe6; --muted:#9c9b94; --line:#2d2c29; --card:#1c1c1a;
+      --native:#4cc38a; --noarch:#6aa8e8; --lagging:#e0b24a; --rosetta:#ee8a52; --blocked:#ef6b85; --linux:#9c9b94; }
+  }
+  * { box-sizing:border-box; }
+  body { margin:0; font:15px/1.5 ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif; background:var(--bg); color:var(--fg); }
+  main { max-width:1040px; margin:0 auto; padding:32px 20px 64px; }
+  h1 { font-size:28px; line-height:1.2; margin:0 0 6px; letter-spacing:-0.01em; }
+  h2 { font-size:18px; margin:36px 0 10px; }
+  p.lead { color:var(--muted); margin:0 0 22px; max-width:720px; }
+  .stats { display:grid; grid-template-columns:repeat(auto-fit,minmax(150px,1fr)); gap:10px; margin-bottom:24px; }
+  .stat { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px 14px; cursor:pointer; text-align:left; font:inherit; color:inherit; }
+  .stat[aria-pressed="true"] { outline:2px solid currentColor; outline-offset:-2px; }
+  .stat b { display:block; font-size:22px; font-variant-numeric:tabular-nums; }
+  .stat span { font-size:13px; color:var(--muted); }
+  .dot { display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:6px; vertical-align:1px; }
+  .controls { display:flex; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+  input[type=search] { flex:1; min-width:220px; padding:10px 12px; border:1px solid var(--line); border-radius:8px; background:var(--card); color:var(--fg); font:inherit; }
+  table { width:100%; border-collapse:collapse; background:var(--card); border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  th, td { text-align:left; padding:8px 12px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; text-transform:uppercase; letter-spacing:.04em; color:var(--muted); font-weight:600; }
+  td.v { font-variant-numeric:tabular-nums; color:var(--muted); white-space:nowrap; }
+  tr:last-child td { border-bottom:0; }
+  .badge { white-space:nowrap; font-weight:600; font-size:13px; }
+  .blk { font-size:13px; color:var(--muted); }
+  code { font:13px ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .more { margin-top:10px; color:var(--muted); font-size:13px; }
+  .wanted { columns:2 260px; gap:24px; padding:0; list-style:none; margin:0; }
+  .wanted li { break-inside:avoid; padding:4px 0; border-bottom:1px dashed var(--line); display:flex; justify-content:space-between; gap:12px; }
+  .wanted li span { color:var(--muted); font-variant-numeric:tabular-nums; }
+  details { margin-top:28px; color:var(--muted); }
+  summary { cursor:pointer; color:var(--fg); font-weight:600; }
+  footer { margin-top:40px; font-size:13px; color:var(--muted); }
+  a { color:var(--noarch); }
+  @media (max-width:640px) { td.hide, th.hide { display:none; } }
+</style>
+</head>
+<body>
+<main>
+  <h1>BioArm</h1>
+  <p class="lead">Can you <code>conda install</code> it natively on an M-series Mac? Apple Silicon status for every Bioconda package, including the dependencies that quietly break installs. Updated weekly. <span id="gen"></span></p>
+
+  <div class="stats" id="stats"></div>
+
+  <div class="controls">
+    <input type="search" id="q" placeholder="Search a package, e.g. samtools, scanpy, bioconductor-deseq2" autocomplete="off">
+  </div>
+  <table>
+    <thead><tr><th>Package</th><th>Status</th><th class="hide">Latest</th><th class="hide">osx-arm64</th><th>Notes</th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div class="more" id="more"></div>
+
+  <h2>Most wanted ARM builds</h2>
+  <p class="lead" style="margin-bottom:12px">These packages have no Apple Silicon build, and each one blocks the listed number of otherwise platform-independent packages. Adding an <code>osx-arm64</code> build to one of these recipes unblocks them all.</p>
+  <ul class="wanted" id="wanted"></ul>
+
+  <details>
+    <summary>How statuses are decided</summary>
+    <p><b>Native</b>: the newest version has an osx-arm64 build. <b>Noarch</b>: platform-independent, and every dependency is installable on Apple Silicon from bioconda or conda-forge. <b>Blocked</b>: noarch, but at least one dependency has no osx-arm64 or noarch build in either channel. <b>Older ARM build</b>: an osx-arm64 build exists, but not for the newest version. <b>Rosetta</b>: only Intel macOS builds; works through Rosetta 2 (<code>CONDA_SUBDIR=osx-64</code>). <b>Linux only</b>: use Docker or a Linux VM.</p>
+    <p>Built from the public Bioconda and conda-forge repodata. Dependencies are checked by name, not by version constraint, so a "Noarch" package can still fail if it pins an old dependency version. Found a mistake? Open an issue on GitHub.</p>
+  </details>
+
+  <footer>Data: <a href="https://bioconda.github.io/">Bioconda</a> and <a href="https://conda-forge.org/">conda-forge</a> package indexes. Not affiliated with either project. MIT licensed.<br>Informational only: statuses are generated automatically and may be wrong. Install and run software at your own risk; the authors accept no liability for any damage or data loss.</footer>
+</main>
+<script>
+const LABELS = {
+  native:  ["Native", "Native ARM build"],
+  noarch:  ["Noarch", "Platform-independent"],
+  blocked: ["Blocked", "Noarch, but a dependency is missing"],
+  lagging: ["Older ARM build", "ARM build is behind"],
+  rosetta: ["Rosetta", "Intel Mac build only"],
+  linux:   ["Linux only", "No macOS build"],
+};
+const ORDER = ["native","noarch","blocked","lagging","rosetta","linux"];
+const LIMIT = 200;
+// Linux-only runtime libraries: a noarch recipe that depends on these is really Linux-only
+const LINUX_RT = new Set(["_libgcc_mutex","_openmp_mutex","libgcc-ng","libgcc","libstdcxx-ng","libstdcxx","libgfortran-ng","libgfortran5","libgomp","libnsl","glibc","sysroot_linux-64","kernel-headers_linux-64","libxcrypt"]);
+let DATA = null, filter = null;
+
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const badge = s => `<span class="badge" style="color:var(--${s})"><span class="dot" style="background:var(--${s})"></span>${LABELS[s][0]}</span>`;
+
+function note(r) {
+  if (r.s === "blocked") {
+    const rt = r.b.filter(b => LINUX_RT.has(b)), other = r.b.filter(b => !LINUX_RT.has(b));
+    const parts = [];
+    if (other.length) parts.push(`Missing on ARM: ${other.map(b => `<code>${esc(b)}</code>`).join(", ")}`);
+    if (rt.length) parts.push(`Depends on Linux system libraries (recipe should not be noarch)`);
+    return `<span class="blk">${parts.join(". ")}</span>`;
+  }
+  if (r.s === "rosetta") return `<span class="blk">Install with <code>CONDA_SUBDIR=osx-64</code></span>`;
+  if (r.s === "linux") return `<span class="blk">${r.aarch64 ? "Has linux-aarch64: works in an ARM Linux container" : "Use Docker (amd64) or a Linux VM"}</span>`;
+  if (r.s === "lagging") return `<span class="blk">ARM has ${esc(r.arm)}, latest is ${esc(r.v)}</span>`;
+  return "";
+}
+
+function render() {
+  const q = document.getElementById("q").value.trim().toLowerCase();
+  let rows = DATA.packages;
+  if (filter) rows = rows.filter(r => r.s === filter);
+  if (q) {
+    rows = rows.filter(r => r.n.includes(q));
+    rows.sort((a, b) => (a.n === q ? -1 : b.n === q ? 1 : (a.n.startsWith(q) ? 0 : 1) - (b.n.startsWith(q) ? 0 : 1) || a.n.localeCompare(b.n)));
+  }
+  document.getElementById("rows").innerHTML = rows.slice(0, LIMIT).map(r =>
+    `<tr><td><code>${esc(r.n)}</code></td><td>${badge(r.s)}</td><td class="v hide">${esc(r.v)}</td><td class="v hide">${esc(r.arm || "—")}</td><td>${note(r)}</td></tr>`
+  ).join("") || `<tr><td colspan="5" class="blk">No packages match.</td></tr>`;
+  document.getElementById("more").textContent =
+    rows.length > LIMIT ? `Showing ${LIMIT} of ${rows.length.toLocaleString()} — refine your search to see more.` : `${rows.length.toLocaleString()} packages`;
+}
+
+function stats() {
+  const el = document.getElementById("stats");
+  el.innerHTML = ORDER.map(s => `<button class="stat" data-s="${s}" aria-pressed="false" style="color:var(--${s})">
+      <b>${(DATA.counts[s] || 0).toLocaleString()}</b><span><span class="dot" style="background:var(--${s})"></span>${LABELS[s][1]}</span></button>`).join("");
+  el.querySelectorAll(".stat").forEach(b => b.onclick = () => {
+    filter = filter === b.dataset.s ? null : b.dataset.s;
+    el.querySelectorAll(".stat").forEach(x => x.setAttribute("aria-pressed", x.dataset.s === filter));
+    render();
+  });
+}
+
+function wanted() {
+  const c = {};
+  DATA.packages.forEach(r => (r.b || []).forEach(b => { if (!LINUX_RT.has(b)) c[b] = (c[b] || 0) + 1; }));
+  document.getElementById("wanted").innerHTML = Object.entries(c).sort((a, b) => b[1] - a[1]).slice(0, 30)
+    .map(([n, k]) => `<li><code>${esc(n)}</code><span>blocks ${k}</span></li>`).join("");
+}
+
+fetch("data.json").then(r => r.json()).then(d => {
+  DATA = d;
+  document.getElementById("gen").textContent = `Last update: ${d.generated}. ${d.total.toLocaleString()} packages.`;
+  const p = new URLSearchParams(location.search).get("q");
+  if (p) document.getElementById("q").value = p;
+  stats(); wanted(); render();
+  document.getElementById("q").addEventListener("input", render);
+}).catch(() => {
+  document.getElementById("rows").innerHTML = `<tr><td colspan="5" class="blk">Could not load data.json. If you opened this file directly, serve the folder instead: <code>python3 -m http.server -d site</code></td></tr>`;
+});
+</script>
+</body>
+</html>
