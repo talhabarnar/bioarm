@@ -49,6 +49,12 @@ A GitHub Action (`.github/workflows/update.yml`) rebuilds the table every Monday
 - Checks are by package name, not version constraint. A package marked Noarch can still fail if it pins an old dependency version that has no ARM build.
 - "Native" means a build exists, not that every feature was tested on a Mac. Real install-and-run tests on Apple Silicon are planned.
 
+## Disclaimer
+
+BioArm is an informational tool. The status shown for each package is derived automatically from public package indexes and may be incomplete, outdated or wrong. It is not a guarantee that any package will install or work on your computer.
+
+Installing and running software, including anything suggested here (Rosetta, Docker, `CONDA_SUBDIR=osx-64` and so on), is entirely at your own risk. Always check the package's own documentation and back up your data before changing your system. The authors and contributors accept no responsibility for any damage, data loss, failed installs or other problems that result from using this site, its data or its code.
+
 ## License
 
-MIT. Not affiliated with Bioconda or conda-forge.
+MIT. The software is provided "as is", without warranty of any kind; see [LICENSE](LICENSE) for the full terms, including the limitation of liability. Not affiliated with Bioconda or conda-forge.
